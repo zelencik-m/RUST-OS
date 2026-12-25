@@ -117,11 +117,11 @@ const SH_KEYS: &str = concat!(
     "exit\n",
 );
 
-/// The interactive shell's prompt at `/`: the cwd in teal (bright blue),
-/// then a green `►`.
+/// The interactive shell's prompt at `/`: the cwd in bright blue, then
+/// `$` (uncolored while the last command succeeded).
 macro_rules! sh_prompt {
     () => {
-        "\x1b[1;34m/\x1b[0m \x1b[1;32m\u{25ba}\x1b[0m "
+        "\x1b[1;34m/\x1b[0m $ "
     };
 }
 
@@ -129,10 +129,8 @@ macro_rules! sh_prompt {
 /// `\r prompt line ESC[K` (erase the rest of the row) and moves back to
 /// the cursor with `\b`.
 const SH_INTERACTIVE_OUTPUT: &[&str] = &[
-    // The banner box (its title has one color per letter), then the first
-    // prompt.
-    "\u{250c}\u{2500}[ \x1b[1;97mR\x1b[1;96mU\x1b[1;96mS\x1b[1;94mT",
-    concat!("\u{2518}\x1b[0m\n\n", sh_prompt!()),
+    // The welcome line, then the first prompt.
+    concat!("rust-os shell. Type 'help' for a list of commands.\n\n", sh_prompt!()),
     // After inserting 'c': cursor at 2 of 7, so 5 x \b. Then Enter.
     concat!("\r", sh_prompt!(), "echo hi\x1b[K\x08\x08\x08\x08\x08\nhi\n"),
     // The history line, cursor at its end.

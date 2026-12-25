@@ -90,67 +90,56 @@ fn screen_contains(expected: &[u8]) -> bool {
 /// the timer.
 #[test_case]
 fn boot_screen_shows_steps_and_the_final_frame() {
-    use rust_os::boot_screen::{self, Frame, LOGO_FRAMES};
+    use rust_os::boot_screen::{self, Frame};
     boot_screen::begin(4);
     boot_screen::step("First step", format_args!("detail {}", 42));
     boot_screen::step("Second step", format_args!("more"));
 
-    assert!(screen_contains(b"HOBBY OPERATING SYSTEM"), "the tagline");
-    // Step lines from row 14: a marker, then upper-case name and detail.
-    assert!(screen_has_at(14, 10, &[0xfe]), "the line marker (■)");
-    assert!(screen_has_at(14, 13, b"FIRST STEP"));
-    assert!(screen_has_at(14, 33, b"DETAIL 42"));
-    assert!(screen_has_at(15, 13, b"SECOND STEP"));
-    {
-        let writer = rust_os::vga_buffer::WRITER.lock();
-        let (older, _) = writer.color_at(14, 13);
-        let (newer, _) = writer.color_at(15, 13);
-        assert!(newer > older, "older lines fade (gradient slots {} vs {})", older, newer);
-    }
+    assert!(screen_has_at(1, 2, b"rust-os"), "the title");
+    // Step lines from row 5: a marker, then the name and the detail.
+    assert!(screen_has_at(5, 2, b"[ ok ]"), "a finished step's marker");
+    assert!(screen_has_at(5, 9, b"First step"));
+    assert!(screen_has_at(5, 29, b"detail 42"));
+    assert!(screen_has_at(6, 9, b"Second step"));
 
-    // A slow step shows a spinner until it's finished.
+    // A slow step says "working" until it's finished.
     boot_screen::start_step("Slow step", 2);
-    assert!(screen_has_at(16, 13, b"SLOW STEP"));
-    assert!(screen_has_at(16, 33, b"WORKING"), "a running step says WORKING");
+    assert!(screen_has_at(7, 2, b"[ -- ]"), "a running step's marker");
+    assert!(screen_has_at(7, 9, b"Slow step"));
+    assert!(screen_has_at(7, 29, b"working"), "a running step says working");
     boot_screen::finish_step(format_args!("took a while"));
-    assert!(screen_has_at(16, 33, b"TOOK A WHILE"), "finished: its detail");
-    assert!(screen_has_at(16, 10, &[0xfe]), "finished: the ■ marker");
+    assert!(screen_has_at(7, 29, b"took a while"), "finished: its detail");
+    assert!(screen_has_at(7, 2, b"[ ok ]"), "finished: the ok marker");
 
-    let frame = |logo, percent, ready| Frame { logo, phase: logo, percent, ready };
-    boot_screen::draw_frame(&frame(0, 0, false));
-    assert!(screen_contains(b"STARTING /BIN/SH"));
+    let frame = |percent, ready| Frame { phase: 0, percent, ready };
+    boot_screen::draw_frame(&frame(0, false));
+    assert!(screen_contains(b"Booting"));
     assert!(screen_contains(b"  0%"), "the bar starts empty");
-    assert!(!screen_contains(&[0xdb; 4]), "the logo hasn't appeared yet");
+    assert!(!screen_contains(&[0xdb]), "nothing filled yet");
 
-    boot_screen::draw_frame(&frame(LOGO_FRAMES / 2, 42, false));
+    boot_screen::draw_frame(&frame(42, false));
     assert!(screen_contains(b" 42%"), "the bar shows the progress it's given");
 
-    boot_screen::draw_frame(&frame(LOGO_FRAMES, 100, true));
+    boot_screen::draw_frame(&frame(100, true));
     assert!(screen_contains(b"100%"), "the progress bar reaches 100%");
-    assert!(screen_contains(b"SYSTEM READY"), "the last step line");
-    // The top row of the logo starts with R's six blocks, T has eight.
-    assert!(screen_contains(&[0xdb; 8]), "the logo is fully drawn");
+    assert!(screen_contains(b"Starting /bin/sh"), "the label once loading is done");
+    assert!(!screen_contains(&[0xb0]), "a full bar has no empty cells");
 
     boot_screen::finish();
     let writer = rust_os::vga_buffer::WRITER.lock();
     assert_eq!(writer.position(), (0, 0), "finish leaves a clear console");
-    assert_eq!(writer.char_at(14, 13), b' ');
-}
-
-#[test_case]
-fn logo_fits_on_the_screen() {
-    assert!(rust_os::boot_screen::LOGO_WIDTH <= 78);
+    assert_eq!(writer.char_at(5, 9), b' ');
 }
 
 #[test_case]
 fn status_bar_shows_uptime_and_processes() {
     {
         let mut writer = rust_os::vga_buffer::WRITER.lock();
-        rust_os::status_bar::draw(&mut writer, 3_723_000, 2, true);
+        rust_os::status_bar::draw(&mut writer, 3_723_000, 2);
     }
-    assert!(screen_has_at(0, 1, b"RUST-OS"));
-    assert!(screen_contains(b"PROCS 02"));
-    assert!(screen_contains(b"UPTIME 01:02:03"), "3723 s is 1 h 2 min 3 s");
+    assert!(screen_has_at(0, 1, b"rust-os"));
+    assert!(screen_contains(b"procs 2"));
+    assert!(screen_contains(b"up 01:02:03"), "3723 s is 1 h 2 min 3 s");
 }
 
 mod support;

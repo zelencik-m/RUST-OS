@@ -629,8 +629,8 @@ fn vga_palette_can_be_replaced() {
         assert_eq!(palette_entry(i), (r & !3, g & !3, b & !3), "palette entry {}", i);
     }
     rust_os::theme::apply();
-    // The terminal background (6, 10, 14), at the DAC's 6-bit precision.
-    assert_eq!(palette_entry(0), (4, 8, 12), "the terminal background");
+    // The terminal background is black.
+    assert_eq!(palette_entry(0), (0, 0, 0), "the terminal background");
 }
 
 mod support;

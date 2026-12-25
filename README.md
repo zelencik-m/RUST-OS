@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/banner.svg" alt="RUST-OS: a preemptive x86_64 kernel written from scratch in Rust" width="100%">
+# RUST-OS
 
 RUST-OS boots into a Unix-like shell that runs in user mode (ring 3). The shell launches
 C programs from an ext2 disk, and those programs talk to the kernel through Linux-style system calls.

@@ -15,7 +15,7 @@ use rust_os::programs;
 use rust_os::scheduler::scheduler::sleep;
 use rust_os::scheduler::wait_queue::WaitQueue;
 use rust_os::debug::Level;
-use rust_os::{boot_screen, hlt_loop, log_info, println, serial_println, status_bar, theme, tty};
+use rust_os::{boot_screen, hlt_loop, log_info, println, serial_println, status_bar, tty};
 use x86_64::instructions::interrupts;
 
 entry_point!(kernel_main);
@@ -97,13 +97,12 @@ fn kernel_main(boot_info: &'static BootInfo) -> ! {
     hlt_loop();
 }
 
-/// Kernel thread: the console's own UI. Plays the boot animation until
-/// loading is done, clears it, switches to the terminal palette, and from
-/// then on keeps the status bar up to date.
+/// Kernel thread: the console's own UI. Shows the boot screen until
+/// loading is done, clears it, and from then on keeps the status bar up to
+/// date.
 extern "C" fn console_thread() -> ! {
     boot_screen::play();
     boot_screen::finish();
-    theme::apply();
     status_bar::install();
     tty::set_input_enabled(true);
     CONSOLE_READY.store(true, Ordering::SeqCst);
