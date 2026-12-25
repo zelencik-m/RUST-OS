@@ -39,21 +39,13 @@ static int last_status;
 
 /* ---- colors ------------------------------------------------------------ */
 
-/* ANSI colors, named for what they look like with the console's palette
- * (src/theme.rs): mint ("green"), cyan accent ("blue"), amber ("yellow"). */
+/* ANSI colors (the console's palette is in src/theme.rs). */
 #define RESET "\x1b[0m"
-#define RED "\x1b[1;31m"
-#define GREEN "\x1b[1;32m"
-#define AMBER "\x1b[1;33m"
-#define TEAL "\x1b[1;34m"
-#define PALE "\x1b[1;36m"
+#define BOLD "\x1b[1m"
+#define RED "\x1b[31m"
+#define YELLOW "\x1b[33m"
+#define BLUE "\x1b[1;34m"
 #define DIM "\x1b[90m"
-#define MID "\x1b[32m"
-
-/* The prompt's arrow (►) and a separator dot (·), as UTF-8. */
-#define ARROW "\u25BA"
-#define DOT "\u00B7"
-#define RULE "\u2500" /* ─ */
 
 /* Clear the screen and go to the top-left. */
 #define CLEAR_SCREEN "\x1b[2J\x1b[H"
@@ -63,78 +55,6 @@ static int use_color; /* interactive mode only */
 /* `code` in interactive mode, "" in script mode. */
 static const char *paint(const char *code) {
     return use_color ? code : "";
-}
-
-/* Columns `text` takes on screen: escape sequences take none, and a UTF-8
- * character takes one. */
-static size_t visible_width(const char *text) {
-    size_t width = 0;
-    for (const char *p = text; *p != '\0'; p++) {
-        if (*p == '\x1b') {
-            while (*p != '\0' && !(*p >= '@' && *p <= '~' && *p != '[')) {
-                p++;
-            }
-            if (*p == '\0') {
-                break;
-            }
-            continue;
-        }
-        if (((unsigned char)*p & 0xc0) != 0x80) {
-            width++;
-        }
-    }
-    return width;
-}
-
-/* `count` horizontal rules (─) into `out`, which must hold 3 * count + 1. */
-static void rule(char *out, size_t count) {
-    out[0] = '\0';
-    for (size_t i = 0; i < count; i++) {
-        strcat(out, RULE);
-    }
-}
-
-/* `count` rules (─) whose color fades through `steps` (ANSI color codes,
- * bright first), in equal parts. Plain rules in script mode. `out` must
- * hold 3 * count + 8 * steps + 1 bytes. */
-static void fading_rule(char *out, size_t count, const char *const *steps, size_t step_count) {
-    out[0] = '\0';
-    size_t current = step_count;
-    for (size_t i = 0; i < count; i++) {
-        size_t step = i * step_count / count;
-        if (use_color && step != current) {
-            strcat(out, steps[step]);
-            current = step;
-        }
-        strcat(out, RULE);
-    }
-}
-
-/* Fades for rules: down to the frame color (to meet a box corner), or on
- * into the background (the console's two darkest gradient shades). */
-static const char *const FADE_TO_FRAME[] = {"\x1b[94m", "\x1b[36m", "\x1b[90m"};
-static const char *const FADE_OUT[] = {"\x1b[94m", "\x1b[36m", "\x1b[90m", "\x1b[95m", "\x1b[35m"};
-
-/* "RUST-OS" with one color per letter, white to cyan. */
-static void gradient_title(char *out, size_t capacity) {
-    static const char *const shades[] = {"\x1b[1;97m", "\x1b[1;96m", "\x1b[1;96m", "\x1b[1;94m",
-                                         "\x1b[1;94m", "\x1b[36m",   "\x1b[36m"};
-    const char *title = "RUST-OS";
-    size_t n = 0;
-    out[0] = '\0';
-    for (size_t i = 0; title[i] != '\0' && n + 12 < capacity; i++) {
-        n += (size_t)snprintf(out + n, capacity - n, "%s%c", paint(shades[i]), title[i]);
-    }
-}
-
-/* A section heading: "─[ TITLE ]────..." `width` columns wide, the rule
- * fading out. */
-static void print_section(const char *title, size_t width) {
-    char line[3 * SCREEN_WIDTH + 64];
-    size_t used = 1 + 2 + strlen(title) + 2;
-    fading_rule(line, used < width ? width - used : 0, FADE_OUT, 5);
-    printf("%s" RULE "[ %s%s%s ]%s%s\n", paint(DIM), paint(GREEN), title, paint(DIM), line,
-           paint(RESET));
 }
 
 /* An error message on stderr (red in interactive mode), with a newline. */
@@ -363,7 +283,7 @@ static int edit_line(const char *prompt, size_t prompt_width, char *buffer, size
     }
 }
 
-/* "cwd ► " (cwd in teal, the arrow green, or red after a failed command),
+/* "cwd $ " (cwd in blue, the $ red after a failed command),
  * with a long cwd shortened to "...<end of it>". Returns the prompt's width
  * in columns. */
 static size_t make_prompt(char *prompt, size_t capacity) {
@@ -378,8 +298,8 @@ static size_t make_prompt(char *prompt, size_t capacity) {
         shown = cwd + length - (PROMPT_PATH_MAX - 3);
         ellipsis = "...";
     }
-    snprintf(prompt, capacity, "%s%s%s%s %s" ARROW "%s ", paint(TEAL), ellipsis, shown,
-             paint(RESET), paint(last_status == 0 ? GREEN : RED), paint(RESET));
+    snprintf(prompt, capacity, "%s%s%s%s %s$%s ", paint(BLUE), ellipsis, shown, paint(RESET),
+             paint(last_status == 0 ? "" : RED), paint(last_status == 0 ? "" : RESET));
     return strlen(ellipsis) + strlen(shown) + 3;
 }
 
@@ -562,7 +482,7 @@ static int cmd_ls(int argc, char **argv) {
             if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
                 continue;
             }
-            const char *color = entry->d_type == DT_DIR ? TEAL : entry->d_type == DT_CHR ? AMBER : "";
+            const char *color = entry->d_type == DT_DIR ? BLUE : entry->d_type == DT_CHR ? YELLOW : "";
             printf("%s%s%s%s%s", printed ? "  " : "", paint(color), entry->d_name,
                    entry->d_type == DT_DIR ? "/" : "", paint(color[0] ? RESET : ""));
             printed = 1;
@@ -855,22 +775,16 @@ enum { BUILTIN_COUNT = sizeof(builtins) / sizeof(builtins[0]) };
 static int cmd_help(int argc, char **argv) {
     (void)argc;
     (void)argv;
-    enum { WIDTH = 72 };
-    print_section("COMMANDS", WIDTH);
+    printf("%sBuilt-in commands:%s\n", paint(BOLD), paint(RESET));
     for (int i = 0; i < BUILTIN_COUNT; i++) {
-        printf("  %s%-6s%s %-15s %s%s%s\n", paint(TEAL), builtins[i].name, paint(RESET),
-               builtins[i].args, paint(MID), builtins[i].description, paint(RESET));
+        printf("  %-6s %-15s %s%s%s\n", builtins[i].name, builtins[i].args, paint(DIM),
+               builtins[i].description, paint(RESET));
     }
-    print_section("PROGRAMS", WIDTH);
-    printf("  %sNAME%s runs /bin/NAME %s" DOT "%s a path with '/' runs that file %s" DOT
-           "%s %sls /bin%s lists them\n",
-           paint(TEAL), paint(RESET), paint(DIM), paint(RESET), paint(DIM), paint(RESET),
-           paint(TEAL), paint(RESET));
-    print_section("KEYS", WIDTH);
-    printf("  %s\u2190 \u2192%s move   %s\u2191 \u2193%s history   %sCtrl-C%s cancel/stop   "
-           "%sCtrl-L%s clear\n",
-           paint(TEAL), paint(RESET), paint(TEAL), paint(RESET), paint(TEAL), paint(RESET),
-           paint(TEAL), paint(RESET));
+    printf("\n%sPrograms:%s\n", paint(BOLD), paint(RESET));
+    printf("  NAME runs /bin/NAME, a path with '/' runs that file. 'ls /bin' lists them.\n");
+    printf("\n%sKeys:%s\n", paint(BOLD), paint(RESET));
+    printf("  Left/Right move the cursor, Up/Down go through history,\n"
+           "  Ctrl-C stops the running program, Ctrl-L clears the screen.\n");
     return 0;
 }
 
@@ -939,7 +853,7 @@ static void run_program(char **argv, int interactive) {
         const char *meaning = status == EXIT_INTERRUPTED ? ": interrupted"
                             : status == EXIT_FAULT       ? ": crashed (CPU exception)"
                                                          : "";
-        printf("%s[exit %d%s]%s\n", paint(AMBER), status, meaning, paint(RESET));
+        printf("%s[exit %d%s]%s\n", paint(YELLOW), status, meaning, paint(RESET));
     }
     last_status = status;
 }
@@ -948,39 +862,9 @@ static void run_program(char **argv, int interactive) {
  * main
  * ====================================================================== */
 
-/* One row of the banner box: "│ " text, padded to `inner` columns, " │". */
-static void banner_row(const char *text, size_t inner) {
-    size_t width = visible_width(text);
-    printf("%s\u2502%s %s%*s %s\u2502%s\n", paint(DIM), paint(RESET), text,
-           (int)(width < inner ? inner - width : 0), "", paint(DIM), paint(RESET));
-}
-
-/* The welcome box, in the style of the boot screen:
- *
- *   ┌─[ RUST-OS ]──────────────────────────────────────────────────┐
- *   │ SHELL    /BIN/SH · TTY0        TYPE 'help' FOR THE COMMANDS  │
- *   │ SESSION  INTERACTIVE           CTRL-C STOPS · CTRL-L CLEARS  │
- *   └──────────────────────────────────────────────────────────────┘
- */
+/* The first lines of an interactive session. */
 static void print_banner(void) {
-    enum { INNER = 64 };
-    char line[3 * (INNER + 2) + 64];
-    char row[LINE_CAP];
-    char title[128];
-
-    gradient_title(title, sizeof(title));
-    fading_rule(line, INNER + 2 - 1 - 11, FADE_TO_FRAME, 3);
-    printf("%s\u250C" RULE "[ %s%s ]%s%s\u2510%s\n", paint(DIM), title, paint(DIM), line,
-           paint(DIM), paint(RESET));
-    snprintf(row, sizeof(row), "%sSHELL%s    /BIN/SH %s" DOT "%s TTY0        %sTYPE %s'help'%s FOR THE COMMANDS%s",
-             paint(DIM), paint(RESET), paint(DIM), paint(RESET), paint(MID), paint(TEAL),
-             paint(MID), paint(RESET));
-    banner_row(row, INNER);
-    snprintf(row, sizeof(row), "%sSESSION%s  INTERACTIVE           %sCTRL-C STOPS " DOT " CTRL-L CLEARS%s",
-             paint(DIM), paint(RESET), paint(MID), paint(RESET));
-    banner_row(row, INNER);
-    rule(line, INNER + 2);
-    printf("%s\u2514%s\u2518%s\n\n", paint(DIM), line, paint(RESET));
+    printf("rust-os shell. Type 'help' for a list of commands.\n\n");
 }
 
 int main(int argc, char **argv) {
