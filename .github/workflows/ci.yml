@@ -20,14 +20,21 @@ jobs:
 
       - uses: actions/cache@v4
         with:
+          # .crates.toml and .crates2.json are cargo's record of what
+          # `cargo install` put in bin/. Without them a restored bin/bootimage
+          # is an unknown file, and `cargo install` refuses to overwrite it.
           path: |
             ~/.cargo/bin/
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
             ~/.cargo/registry/
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}
 
+      # Skipped when the cache already has it (older caches have the binary
+      # without cargo's install records).
       - name: Install bootimage
-        run: cargo install bootimage
+        run: command -v bootimage || cargo install bootimage
 
       - name: Run kernel tests in QEMU
         run: cargo test
